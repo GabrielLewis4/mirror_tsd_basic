@@ -1,0 +1,85 @@
+---
+title: "SBM Worker-Flow Analysis — Output Report"
+format:
+  pdf:
+    toc: false
+    fig-pos: "H"
+    geometry: margin=2.5cm
+execute:
+  echo: false
+  warning: false
+---
+
+```{r}
+#| include: false
+library(here)
+output_dir <- here("output/tables-and-figures")
+```
+
+Over time, workers flow from one establishment (virksomhet) to another. A natural way to define a *labor market* empirically is as a set of establishments where a worker is substantially more likely to flow to an establishment *within* the set, than to an establishment *outside* the set.
+
+This suggests that we model worker flows as a degree-corrected Stochastic Block Model (Peixoto 2018), in which nodes are establishments, edges are workers (we allow multi-edges), and blocks are labor markets. The crux of such a model is that the count of workers from firm $i$ to firm $j$ has the following distribution:
+
+$$
+y_{i,j} \sim \text{Poisson}(\lambda_i^0\lambda_j^1 B_{z_i, z_j})
+$$
+
+where $\lambda_i^0$ is the overall outflow rate from $i$, $\lambda_j^1$ is the overall inflow rate to $j$, and $B_{z_i, z_j}$ is the overall rate of flow from block $z_i$ to block $z_j$. Crucially, the blocks are a latent partition of the nodes and will be learned from the data.
+
+This analysis is based on Sorkin (2017) with some improvements, and all code is original. Here, I run a toy version of the model on synthetic data in order to validate the model. This is part of a larger workflow in which I refine code on synthetic data locally (where I can run Claude Code), then run it on real data (a fairly large amount) on a secure server.
+
+1. **`compute_flows.R`** builds a directed edge list of virksomhet-to-virksomhet worker
+   transitions from monthly a-ordningen snapshots.
+2. **`sbm_firms.py`** fits a degree-corrected Stochastic Block Model via full Bayesian
+   MCMC and returns the maximum a posteriori (MAP) block partition.
+
+
+
+## Worker-flow network
+
+Each node is a virksomhet (establishment). Node size is proportional to total worker
+flow (in + out). Each edge represents a directed virksomhet-to-virksomhet transition;
+edge width is proportional to the number of workers making that transition. Nodes are
+colored by estimated SBM block.
+
+```{r}
+#| fig-cap: "Force-directed worker-flow network. Nodes colored by recovered SBM block; node size ∝ total worker flow; edge width ∝ transitions between pair."
+#| out-width: "90%"
+#| fig-align: center
+knitr::include_graphics(file.path(output_dir, "sbm_block_network.pdf"))
+```
+
+---
+
+## Block flow density
+
+Each cell shows the fraction of all worker transitions flowing from the origin block
+(row) to the destination block (column). Strong diagonal values indicate that most
+transitions occur within blocks — a sign of well-separated labour markets.
+
+```{r}
+#| fig-cap: "Inter-block worker flow distribution. Each cell = fraction of total transitions. Diagonal dominance indicates within-block concentration."
+#| out-width: "80%"
+#| fig-align: center
+knitr::include_graphics(file.path(output_dir, "block_flow_density.pdf"))
+```
+
+---
+
+## Block recovery validation *(synthetic data only)*
+
+The heatmap below is produced only when `virk_types.csv` is present (i.e. on synthetic
+data). Rows are planted virksomhet types; columns are recovered SBM blocks. A permutation
+of the identity matrix indicates perfect recovery.
+
+```{r}
+#| fig-cap: "Contingency table: planted virksomhet type (rows) vs. recovered SBM block (columns). Color = fraction of planted-type virksomhets assigned to each block; numbers = virksomhet counts."
+#| out-width: "80%"
+#| fig-align: center
+heatmap_path <- file.path(output_dir, "contingency_heatmap.pdf")
+if (file.exists(heatmap_path)) {
+  knitr::include_graphics(heatmap_path)
+} else {
+  cat("(Not available — contingency_heatmap.pdf is only produced on synthetic data.)")
+}
+```

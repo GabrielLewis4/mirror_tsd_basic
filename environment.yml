@@ -1,0 +1,11 @@
+name: mirror_tsd
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - graph-tool
+  - pyarrow
+  - duckdb
+  - numpy
+  - matplotlib
